@@ -1,0 +1,86 @@
+name: Build or Release VSIX
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 创建版本标签并发布 GitHub Release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Read version
+        id: meta
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run package
+      - name: Verify package
+        working-directory: dist
+        run: sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dspark-code-vsix
+          path: |
+            dist/*.vsix
+            dist/SHA256SUMS
+            dist/CONTENTS.txt
+          if-no-files-found: error
+
+  release:
+    needs: package
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: dspark-release-${{ needs.package.outputs.version }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dspark-code-vsix
+          path: dist
+      - name: Verify release files
+        working-directory: dist
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          test -s "dspark-code-$VERSION.vsix"
+          test -s CONTENTS.txt
+          sha256sum --check --strict SHA256SUMS
+      - name: Create tag and publish GitHub Release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$tag" <<< "$refs"; then
+            echo "::error::Tag $tag already exists. Update package.json before releasing again."
+            exit 1
+          fi
+          gh release create "$tag" "dspark-code-$VERSION.vsix" SHA256SUMS CONTENTS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "DSPark Code $tag" --generate-notes

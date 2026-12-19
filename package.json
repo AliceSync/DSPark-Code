@@ -1,0 +1,284 @@
+{
+  "name": "dspark-code",
+  "version": "0.4.1",
+  "private": true,
+  "dependencies": {
+    "ignore": "7.0.5"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/vscode": "1.100.0",
+    "typescript": "5.9.3"
+  },
+  "displayName": "DSPark Code",
+  "description": "使用 OpenAI 兼容接口提供行内补全和编辑预览。",
+  "publisher": "dspark-local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Machine Learning"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./build/src/extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "未信任工作区仅提供状态与配置，禁止发送代码。"
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "npm run build && node --test build/test/*.test.js",
+    "test:host": "npm run build && node test/integration/host.cjs",
+    "package": "npm run build && python3 scripts/pack.py",
+    "test:remote": "npm run build && node test/integration/remote.cjs"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "dspark.menu",
+        "category": "DSPark Code",
+        "title": "打开状态菜单"
+      },
+      {
+        "command": "dspark.configure",
+        "category": "DSPark Code",
+        "title": "配置 API 地址"
+      },
+      {
+        "command": "dspark.selectApi",
+        "category": "DSPark Code",
+        "title": "选择补全接口"
+      },
+      {
+        "command": "dspark.selectModel",
+        "category": "DSPark Code",
+        "title": "选择补全模型"
+      },
+      {
+        "command": "dspark.syncModels",
+        "category": "DSPark Code",
+        "title": "同步模型"
+      },
+      {
+        "command": "dspark.probe",
+        "category": "DSPark Code",
+        "title": "测试生成"
+      },
+      {
+        "command": "dspark.check",
+        "category": "DSPark Code",
+        "title": "检测连接"
+      },
+      {
+        "command": "dspark.selectLanguageModel",
+        "category": "DSPark Code",
+        "title": "为当前语言选择补全模型"
+      },
+      {
+        "command": "dspark.selectNextModel",
+        "category": "DSPark Code",
+        "title": "选择下一处编辑模型"
+      },
+      {
+        "command": "dspark.setKey",
+        "category": "DSPark Code",
+        "title": "设置 API 密钥"
+      },
+      {
+        "command": "dspark.deleteKey",
+        "category": "DSPark Code",
+        "title": "删除 API 密钥"
+      },
+      {
+        "command": "dspark.settings",
+        "category": "DSPark Code",
+        "title": "打开设置"
+      },
+      {
+        "command": "dspark.clearHistory",
+        "category": "DSPark Code",
+        "title": "清除模型历史"
+      },
+      {
+        "command": "dspark.trigger",
+        "title": "手动补全",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.why",
+        "title": "补全诊断",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.pause",
+        "title": "暂停 / 恢复",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.workspace",
+        "title": "关闭 / 恢复当前工作区补全",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.language",
+        "title": "禁用 / 启用当前语言",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.clear",
+        "title": "清空内存缓存",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.nextEdit",
+        "title": "预览下一处修改",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.nextJump",
+        "title": "跳转到下一处建议",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.nextApply",
+        "title": "确认应用下一处建议",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.nextReject",
+        "title": "拒绝下一处建议",
+        "category": "DSPark Code"
+      },
+      {
+        "command": "dspark.nextUndo",
+        "title": "撤销上次建议",
+        "category": "DSPark Code"
+      }
+    ],
+    "configuration": {
+      "title": "DSPark Code",
+      "properties": {
+        "dspark.config": {
+          "type": "object",
+          "default": {},
+          "scope": "machine",
+          "ignoreSync": true,
+          "additionalProperties": false,
+          "properties": {
+            "baseUrl": {
+              "type": "string",
+              "default": "",
+              "description": "API 根地址，如 http://127.0.0.1:1234/v1"
+            },
+            "model": {
+              "type": "string",
+              "description": "默认补全模型",
+              "minLength": 1
+            },
+            "apiKey": {
+              "type": "string",
+              "description": "明文密钥。省略时读取安全存储，空字符串强制匿名。"
+            },
+            "enable": {
+              "type": "object",
+              "default": {
+                "*": true
+              },
+              "additionalProperties": {
+                "type": "boolean"
+              },
+              "description": "按语言开关，* 表示默认值。"
+            },
+            "languageModels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "按语言指定补全模型"
+            },
+            "nextEdit": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "启用手动编辑预览。"
+                },
+                "model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "留空时跟随补全模型。"
+                },
+                "crossFile": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "允许跨文件预览"
+                }
+              }
+            },
+            "retrieval": {
+              "type": "boolean",
+              "default": true,
+              "description": "跨文件检索"
+            },
+            "exclude": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "排除路径，使用 gitignore 语法。"
+            },
+            "api": {
+              "type": "string",
+              "enum": [
+                "chat",
+                "responses",
+                "completions"
+              ],
+              "default": "chat",
+              "enumDescriptions": [
+                "Chat Completions",
+                "Responses",
+                "文本补全或 FIM"
+              ],
+              "description": "行内补全和测试生成使用的接口。"
+            },
+            "fimTemplate": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "plain",
+                "qwen",
+                "mellum",
+                "seed"
+              ],
+              "default": "auto",
+              "description": "仅用于 completions。"
+            }
+          },
+          "markdownDescription": "[配置地址](command:dspark.configure)  ·  [选择接口](command:dspark.selectApi)  ·  [同步模型](command:dspark.syncModels)  ·  [选择模型](command:dspark.selectModel)  ·  [测试生成](command:dspark.probe)  ·  [设置密钥](command:dspark.setKey)"
+        }
+      }
+    }
+  },
+  "keywords": [
+    "OpenAI",
+    "inline completion",
+    "code completion",
+    "FIM"
+  ]
+}
